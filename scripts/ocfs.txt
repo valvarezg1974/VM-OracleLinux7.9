@@ -1,0 +1,146 @@
+dnf install ocfs2-tools
+
+echo 'kernel.panic_on_oops = 1' >> /etc/sysctl.d/99-sysctl.conf
+echo 'kernel.panic = 30' >> /etc/sysctl.d/99-sysctl.conf
+
+firewall-cmd --permanent --zone=public --add-port=7777/tcp --add-port=7777/udp
+
+systemctl restart firewalld
+
+
+In node01 only:
+--------------------------------------------
+o2cb add-cluster mycluster
+o2cb list-cluster mycluster
+o2cb add-node mycluster host01
+o2cb list-cluster mycluster
+o2cb remove-node mycluster host01
+
+o2cb add-node mycluster host01 --ip 192.168.2.101
+o2cb add-node mycluster host02 --ip 192.168.2.102
+o2cb add-node mycluster host03 --ip 192.168.2.103
+o2cb list-cluster mycluster
+
+o2cb list-cluster mycluster --oneline
+
+ssh root@host02
+mkdir -p /etc/ocfs2
+exit
+ssh root@host03
+mkdir -p /etc/ocfs2
+exit
+scp /etc/ocfs2/cluster.conf host02:/etc/ocfs2/cluster.conf
+scp /etc/ocfs2/cluster.conf host03:/etc/ocfs2/cluster.conf
+
+
+/sbin/o2cb.init configure
+y
+ENTER
+mycluster
+ENTER
+ENTER
+ENTER
+ENTER
+
+/sbin/o2cb.init status
+systemctl enable o2cb
+systemctl enable ocfs2
+
+
+In host02:
+/sbin/o2cb.init configure
+y
+ENTER
+mycluster
+ENTER
+ENTER
+ENTER
+ENTER
+
+/sbin/o2cb.init status
+systemctl enable o2cb
+systemctl enable ocfs2
+
+In host03:
+/sbin/o2cb.init configure
+y
+ENTER
+mycluster
+ENTER
+ENTER
+ENTER
+ENTER
+
+/sbin/o2cb.init status
+systemctl enable o2cb
+systemctl enable ocfs2
+
+
+In host01:
+------------------------------------------------------------
+fdisk /dev/xvdf --> primary partition with all default (10 GB)
+
+mkfs.ocfs2 /dev/xvdf1
+
+mkfs.ocfs2 -T mail /dev/xvdf1
+y
+
+mkfs.ocfs2 -T datafiles /dev/xvdf1
+y
+
+mkfs.ocfs2 -T vmstore /dev/xvdf1
+y
+
+mkfs.ocfs -L "myvolume" /dev/xvdf1
+
+mkdir /u01
+mount -L myvolume /u01
+
+/sbin/o2cb.init status
+
+cp /boot/vmlinuz* /u01
+ls -l /u01
+
+
+In host02:
+-------------------------------------
+mkdir /u01
+mount -L myvolume /u01
+
+cat /proc/partitions
+
+partprobe /dev/xvdf
+
+cat /proc/partitions
+
+mount -L myvolume /u01
+
+/sbin/o2cb.init status
+
+ls -l /u01
+
+
+In host03:
+----------------------------------
+
+mkdir /u01
+mount -L myvolume /u01
+
+cat /proc/partitions
+
+partprobe /dev/xvdf
+
+cat /proc/partitions
+
+mount -L myvolume /u01
+
+/sbin/o2cb.init status
+
+ls -l /u01
+
+
+vi /u01/host03test
+This is a test from host03
+
+
+firewall-cmd --permanent --zone=public --remove-port=7777/tcp --remove-port=7777/udp
